@@ -1,12 +1,10 @@
 import os
 import torch
-import torchaudio
 import pandas as pd
 from torch.utils.data import Dataset
-from pysofaconventions import *
+from pysofaconventions import SOFAFile
 import numpy as np
 import torch.nn.functional as F
-import matplotlib.pyplot as plt
 
 
 class HUTUBSDataset(Dataset):
@@ -32,7 +30,6 @@ class HUTUBSDataset(Dataset):
         m = 0
         mn = 0
         for n, sofa_file in enumerate(subject):
-            angle = 0
             if n not in {17, 78, 91, self.val_sub_idx}:
                 m += 1
                 hrtf_data = sofa_file.getDataIR()
@@ -41,7 +38,6 @@ class HUTUBSDataset(Dataset):
                     azimuth = p[0]
                     elevation = p[1]
                     if elevation == 0:
-                        angle +=1
                         hrtf_point = hrtf_data[point, :, :]
                         hrtf_point = self.pad_audio(torch.from_numpy(hrtf_point.data))
                         if np.isnan(hrtf_point.any()):
@@ -57,7 +53,6 @@ class HUTUBSDataset(Dataset):
                     elevation = p[1]
                     print(f'position: {point}, direction: {p}')
                     if elevation == 0:
-                        angle += 1
                         hrtf_point = hrtf_data[point, :, :]
                         hrtf_point = self.pad_audio(torch.from_numpy(hrtf_point.data))
                         if np.isnan(hrtf_point.any()):
@@ -72,11 +67,9 @@ class HUTUBSDataset(Dataset):
         self.global_std = torch.std(self.combined_hrtf_data)
 
         af_csv = pd.read_csv(self.anthro_csv_path, header=0)
-        self.sub_lo = torch.tensor(af_csv.iloc[self.val_sub_idx, 0])
         self.head_lo = torch.tensor(af_csv.iloc[self.val_sub_idx, 1:14].values)
         self.ears_lo = torch.tensor(af_csv.iloc[self.val_sub_idx, 14:26].values)
         subs_to_delete = torch.tensor([17, 78, 91])
-        self.subject_ids = torch.from_numpy(np.delete(af_csv.iloc[:, 0].values, subs_to_delete, axis=0))
         self.head_measurements = torch.from_numpy(np.delete(af_csv.iloc[:, 1:14].values, subs_to_delete, axis=0))
         self.ear_measurements = torch.from_numpy(np.delete(af_csv.iloc[:, 26:].values, subs_to_delete, axis=0))
         self.anthro_measurements = torch.from_numpy(np.delete(af_csv.iloc[:, 1:].values, subs_to_delete, axis=0))
@@ -133,15 +126,11 @@ def collate_fn(batch):
     audio_batch = [item['hrtf'] for item in batch]
     subject_id_batch = [item['subject_id'] for item in batch]
     point_batch = [item['point'] for item in batch]
-    azimuth_batch = [item['azimuth'] for item in batch]
-    elevation_batch = [item['elevation'] for item in batch]
     head_measurements_batch = [item['head_measurements']for item in batch]
     ear_measurements_batch = [item['ear_measurements'] for item in batch]
 
     return {'hrtf': torch.stack(audio_batch),
             'point': torch.tensor(point_batch),
-            'azimuth': torch.tensor(azimuth_batch),
-            'elevation': torch.tensor(elevation_batch),
             'subject_id': torch.LongTensor(subject_id_batch),
             'head_measurements': torch.stack(head_measurements_batch),
             'ear_measurements': torch.stack(ear_measurements_batch),

@@ -2,8 +2,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 import os
-import scipy
-import scipy.io
 
 def plot_noise_distribution(noise, predicted_noise,epoch,plot_path=None):
     fig, axes = plt.subplots(nrows=1, ncols=3, figsize=(18, 4)) 

@@ -2,27 +2,18 @@ import torch
 import argparse
 import tqdm
 import numpy as np
-import matplotlib.pyplot as plt
-import pandas as pd
-import torchaudio
-
-import random
 from dataset import HUTUBSDataset, collate_fn
 from model import DiffusionModel, UNet, EMA
-from utils import plot_noise_distribution,error_freq, plot_hrir, hrir2hrtf, energy_loss
+from utils import error_freq, hrir2hrtf, energy_loss
 import scipy.io
 from datetime import datetime
 from pathlib import Path
-import torch.nn as nn
 
 
 if __name__ == "__main__":
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     print(f"Using device: {device}")
     from torch.utils.tensorboard import SummaryWriter
-
-    #writer = SummaryWriter("runs/LOOCV_17_04")
-
 
     parser = argparse.ArgumentParser(description='Training script with configurable parameters')
     parser.add_argument('--BATCH_SIZE', type=int, default=2048, help='Data batch size')
@@ -72,8 +63,6 @@ if __name__ == "__main__":
     subject_indices = list(range(total_subjects))
 
     error_sub_l_fq = []
-    error_sub_l_fq2 = []
-    error_sub_r_fq = []
 
     start_time = datetime.now()
 
