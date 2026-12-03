@@ -12,6 +12,7 @@ from model import DiffusionModel, UNet, EMA
 from utils import plot_noise_distribution,error_freq, plot_hrir, hrir2hrtf, energy_loss
 import scipy.io
 from datetime import datetime
+from pathlib import Path
 import torch.nn as nn
 
 
@@ -28,9 +29,10 @@ parser.add_argument('--epochs', type=int, default=1000, help='Number of epochs f
 parser.add_argument('--lr', type=float, default=0.001, help='Learning rate for optimizer')
 parser.add_argument('--verbose', action='store_true', help='Enable verbose mode')
 parser.add_argument('--early_stop_patience', type=int, default=300, help='Patience for early stopping')
-parser.add_argument('--saved_model_path', type=str, default='/nas/home/jalbarracin/ddpm/saved models/training_2503/LOOCV', help='Path to save trained model')
-parser.add_argument('--plot_path',type=str,default='/nas/home/jalbarracin/ddpm/saved models/training_2503/noise_distribution_cont_noise4.jpg')
 parser.add_argument('--training',type=bool,default=True, help='True for training, else inference')
+parser.add_argument('--hrtf_directory',type=str,default='/nas/home/jalbarracin/datasets/HUTUBS/HRIRs')
+parser.add_argument('--anthro_csv_path',type=str,default='/nas/home/jalbarracin/datasets/HUTUBS/AntrhopometricMeasures.csv')
+parser.add_argument('--out_dir', type=Path, default='/nas/home/jalbarracin/ddpm', help='Output directory for results')
 parser.add_argument('--lr_decay', type=float, default=0.8, help="decay learning rate")
 parser.add_argument('--interval', type=int, default=100, help="interval to decay lr")
 args = parser.parse_args()
@@ -41,10 +43,12 @@ NO_EPOCHS = args.epochs
 LR = args.lr
 VERBOSE = args.verbose
 early_stop_patience = args.early_stop_patience
-saved_model_path = args.saved_model_path
 BATCH_SIZE = args.BATCH_SIZE
-plot_path = args.plot_path
 training = args.training
+hrtf_directory = args.hrtf_directory
+anthro_csv_path = args.anthro_csv_path
+out_dir = args.out_dir
+saved_model_dir = out_dir / 'saved models'
 
 
 def adjust_learning_rate(args, lr, optimizer, epoch_num):
@@ -62,7 +66,7 @@ if VERBOSE:
     print(f'Number of epochs: {NO_EPOCHS}')
     print(f'Learning rate: {LR}')
     print(f'Early stop patience: {early_stop_patience}')
-    print(f'Saved model path: {saved_model_path}')
+    print(f'Saved model directory: {saved_model_dir}')
 
 if training:
 
@@ -79,17 +83,18 @@ if training:
 
     for val_subject_idx in tqdm.tqdm(subject_indices, desc='LOOCV round'):
         print("val id: ", val_subject_idx)
+        saved_model_path = saved_model_dir / f'LOOCV_sub_{val_subject_idx}'
+        saved_model_path.parent.mkdir(parents=True, exist_ok=True)
 
         if val_subject_idx not in {17, 78, 91}:
             hutubs_dataset = HUTUBSDataset(
-                hrtf_directory='/nas/home/jalbarracin/datasets/HUTUBS/HRIRs',
-                anthro_csv_path='/nas/home/jalbarracin/datasets/HUTUBS/AntrhopometricMeasures.csv',
+                hrtf_directory=hrtf_directory,
+                anthro_csv_path=anthro_csv_path,
                 val_sub_idx=val_subject_idx,
                 pad_size=10
             )
 
-            writer = SummaryWriter(f"runs/test_03_right_{val_subject_idx}")
-            saved_model_path = '/nas/home/jalbarracin/ddpm/saved models/training_1804/LOO00CV_left'
+            writer = SummaryWriter(out_dir / f"runs/LOOCV_sub_{val_subject_idx}")
             unet = UNet(labels=441, head_embedding=True, ears_embedding=True)
             unet.to(device)
             optimizer = torch.optim.Adam(unet.parameters(), lr=LR)
@@ -172,16 +177,16 @@ if training:
                 alpha = adjust_alpha(alpha, 0.1, 100, epoch)
 
                 if epoch_val_loss < best_loss:
-                    saved_model_path = f'/nas/home/jalbarracin/ddpm/saved models/training_1006/LO00OCV1_{val_subject_idx}_L'
                     torch.save(unet.state_dict(), saved_model_path)
                     best_loss = epoch_val_loss
                     print(f"Model saved epoch: {epoch}, val loss: {epoch_val_loss}")
                     time_elapsed = datetime.now() - start_time
                     print('Time elapsed (hh:mm:ss.ms) {}'.format(time_elapsed))
                     early_stop_counter = 0
-                    mat_noise = f'/nas/home/jalbarracin/ddpm/results/mat_left/noise/noise_sub_{val_subject_idx}_epoch_{epoch}.mat'
-                    scipy.io.savemat(mat_noise,
-                                     {f'noise_{val_subject_idx}': predicted_noise.detach().cpu(), f'noise_{val_subject_idx}_gt': noise.detach().cpu()})
+                    mat_noise = out_dir / f'results/noise/noise_sub_{val_subject_idx}_epoch_{epoch}.mat'
+                    mat_noise.parent.mkdir(parents=True, exist_ok=True)
+                    scipy.io.savemat(str(mat_noise),
+                                    {f'noise_{val_subject_idx}': predicted_noise.detach().cpu(), f'noise_{val_subject_idx}_gt': noise.detach().cpu()})
                 else:
                     early_stop_counter += 1
                     time_elapsed = datetime.now() - start_time
@@ -194,9 +199,8 @@ if training:
                     break
 
             print("Training complete")
-            load_model_path = f'/nas/home/jalbarracin/ddpm/saved models/training_1006/LO00OCV1_{val_subject_idx}_L'
             unet = UNet(labels=441, head_embedding=True, ears_embedding=True)
-            unet.load_state_dict(torch.load((load_model_path)))
+            unet.load_state_dict(torch.load((saved_model_path)))
             torch.manual_seed(16)
 
             unet.eval().to(device)
@@ -220,10 +224,11 @@ if training:
                         batch = batch.detach().cpu()
                         audio_result_denorm = (audio_result * std) + mean
                         batch_denorm = (batch * std) + mean
-                        hrtf_l_pred, hrtf_l_test = hrir2hrtf(batch_denorm[:,:,10:-10], audio_result_denorm[:,:,10:-10], val_subject_idx)
+                        hrtf_l_pred, hrtf_l_test = hrir2hrtf(out_dir, batch_denorm[:,:,10:-10], audio_result_denorm[:,:,10:-10], val_subject_idx)
                         error_l_fq = error_freq(torch.from_numpy(hrtf_l_pred), torch.from_numpy(hrtf_l_test))
-                        mat_path1 = f'/nas/home/jalbarracin/ddpm/results/mat_left/sub_{val_subject_idx}_L.mat'
-                        scipy.io.savemat(mat_path1, {f'sub_{val_subject_idx}_pred': audio_result, f'sub_{val_subject_idx}_gt': batch, f'sub_{val_subject_idx}_pred_denorm': audio_result_denorm, f'sub_{val_subject_idx}_gt_denorm': batch_denorm})
+                        mat_path1 = out_dir / f'results/sub_{val_subject_idx}.mat'
+                        mat_path1.parent.mkdir(parents=True, exist_ok=True)
+                        scipy.io.savemat(str(mat_path1), {f'sub_{val_subject_idx}_pred': audio_result, f'sub_{val_subject_idx}_gt': batch, f'sub_{val_subject_idx}_pred_denorm': audio_result_denorm, f'sub_{val_subject_idx}_gt_denorm': batch_denorm})
 
                 error_sub_l_fq.append(error_l_fq)
 
@@ -231,7 +236,8 @@ if training:
 
             print("LSD: ", torch.sqrt(torch.mean(error_data_l_fq)).item())
 
-            mat_path2 = f'/nas/home/jalbarracin/ddpm/results/mat_left/error/error{val_subject_idx}_L.mat'
-            scipy.io.savemat(mat_path2,
-                             {f'LSD': torch.sqrt(torch.mean(error_data_l_fq)).item(),
-                              f'sub_{val_subject_idx}_error': error_sub_l_fq})
+            mat_path2 = out_dir / f'results/error/error_{val_subject_idx}.mat'
+            mat_path2.parent.mkdir(parents=True, exist_ok=True)
+            scipy.io.savemat(str(mat_path2),
+                            {f'LSD': torch.sqrt(torch.mean(error_data_l_fq)).item(),
+                            f'sub_{val_subject_idx}_error': error_sub_l_fq})

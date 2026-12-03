@@ -47,7 +47,7 @@ def plot_hrir(hrir_test, hrir_pred, position, id, plot_path):
     plt.savefig(plot_path)
     plt.close()
     
-def hrir2hrtf(hrir_test, hrir_pred, id):
+def hrir2hrtf(out_dir, hrir_test, hrir_pred, id):
 
     hrtf_l_test = np.fft.fft(hrir_test[:,0])
     hrtf_l_pred = np.fft.fft(hrir_pred[:,0])
@@ -67,7 +67,7 @@ def hrir2hrtf(hrir_test, hrir_pred, id):
 
     positions = np.random.randint(36, size=10).astype(int)
 
-    directory = f''
+    directory = out_dir / f'sub_{id}'
     os.makedirs(directory, exist_ok=True)
 
     for position in positions:
@@ -82,7 +82,7 @@ def hrir2hrtf(hrir_test, hrir_pred, id):
         plt.xscale('log')
         plt.grid(True)
         plt.legend()
-        plt.savefig(directory + f'/sub_{id}/hrtf_l_pos_{position}_all.jpg')
+        plt.savefig(directory / f'hrtf_l_pos_{position}_all.jpg')
         plt.close()
 
         plt.figure(figsize=(14, 5))
@@ -93,7 +93,7 @@ def hrir2hrtf(hrir_test, hrir_pred, id):
         plt.title(f'Left HRIR position: {position}')
         plt.xlabel('Sample Idex')
         plt.ylabel('Amplitude')
-        plt.savefig(directory + f'/sub_{id}/hrir_l_pos_{position}.jpg')
+        plt.savefig(directory / f'hrir_l_pos_{position}.jpg')
         plt.close()
 
     return hrtf_l_pred_db_1, hrtf_l_test_db_1
