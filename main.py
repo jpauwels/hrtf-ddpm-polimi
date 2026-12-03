@@ -16,59 +16,55 @@ from pathlib import Path
 import torch.nn as nn
 
 
-device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-print(f"Using device: {device}")
-from torch.utils.tensorboard import SummaryWriter
+if __name__ == "__main__":
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    print(f"Using device: {device}")
+    from torch.utils.tensorboard import SummaryWriter
 
-#writer = SummaryWriter("runs/LOOCV_17_04")
-
-
-parser = argparse.ArgumentParser(description='Training script with configurable parameters')
-parser.add_argument('--BATCH_SIZE', type=int, default=2048, help='Data batch size')
-parser.add_argument('--epochs', type=int, default=1000, help='Number of epochs for training')
-parser.add_argument('--lr', type=float, default=0.001, help='Learning rate for optimizer')
-parser.add_argument('--verbose', action='store_true', help='Enable verbose mode')
-parser.add_argument('--early_stop_patience', type=int, default=300, help='Patience for early stopping')
-parser.add_argument('--training',type=bool,default=True, help='True for training, else inference')
-parser.add_argument('--hrtf_directory',type=str,default='/nas/home/jalbarracin/datasets/HUTUBS/HRIRs')
-parser.add_argument('--anthro_csv_path',type=str,default='/nas/home/jalbarracin/datasets/HUTUBS/AntrhopometricMeasures.csv')
-parser.add_argument('--out_dir', type=Path, default='/nas/home/jalbarracin/ddpm', help='Output directory for results')
-parser.add_argument('--lr_decay', type=float, default=0.8, help="decay learning rate")
-parser.add_argument('--interval', type=int, default=100, help="interval to decay lr")
-args = parser.parse_args()
+    #writer = SummaryWriter("runs/LOOCV_17_04")
 
 
+    parser = argparse.ArgumentParser(description='Training script with configurable parameters')
+    parser.add_argument('--BATCH_SIZE', type=int, default=2048, help='Data batch size')
+    parser.add_argument('--epochs', type=int, default=1000, help='Number of epochs for training')
+    parser.add_argument('--lr', type=float, default=0.001, help='Learning rate for optimizer')
+    parser.add_argument('--verbose', action='store_true', help='Enable verbose mode')
+    parser.add_argument('--early_stop_patience', type=int, default=300, help='Patience for early stopping')
+    parser.add_argument('--hrtf_directory',type=str,default='/nas/home/jalbarracin/datasets/HUTUBS/HRIRs')
+    parser.add_argument('--anthro_csv_path',type=str,default='/nas/home/jalbarracin/datasets/HUTUBS/AntrhopometricMeasures.csv')
+    parser.add_argument('--out_dir', type=Path, default='/nas/home/jalbarracin/ddpm', help='Output directory for results')
+    parser.add_argument('--lr_decay', type=float, default=0.8, help="decay learning rate")
+    parser.add_argument('--interval', type=int, default=100, help="interval to decay lr")
+    args = parser.parse_args()
 
-NO_EPOCHS = args.epochs
-LR = args.lr
-VERBOSE = args.verbose
-early_stop_patience = args.early_stop_patience
-BATCH_SIZE = args.BATCH_SIZE
-training = args.training
-hrtf_directory = args.hrtf_directory
-anthro_csv_path = args.anthro_csv_path
-out_dir = args.out_dir
-saved_model_dir = out_dir / 'saved models'
+
+    NO_EPOCHS = args.epochs
+    LR = args.lr
+    VERBOSE = args.verbose
+    early_stop_patience = args.early_stop_patience
+    BATCH_SIZE = args.BATCH_SIZE
+    hrtf_directory = args.hrtf_directory
+    anthro_csv_path = args.anthro_csv_path
+    out_dir = args.out_dir
+    saved_model_dir = out_dir / 'saved models'
 
 
-def adjust_learning_rate(args, lr, optimizer, epoch_num):
-    lr = lr * (args.lr_decay ** (epoch_num // args.interval))
-    for param_group in optimizer.param_groups:
-        param_group['lr'] = lr
+    def adjust_learning_rate(args, lr, optimizer, epoch_num):
+        lr = lr * (args.lr_decay ** (epoch_num // args.interval))
+        for param_group in optimizer.param_groups:
+            param_group['lr'] = lr
 
-diffusion_model = DiffusionModel(device=device)
+    diffusion_model = DiffusionModel(device=device)
 
-def adjust_alpha(alpha, decay, interval, epoch_num):
-    alpha = alpha * (decay ** (epoch_num//interval))
-    return alpha
+    def adjust_alpha(alpha, decay, interval, epoch_num):
+        alpha = alpha * (decay ** (epoch_num//interval))
+        return alpha
 
-if VERBOSE:
-    print(f'Number of epochs: {NO_EPOCHS}')
-    print(f'Learning rate: {LR}')
-    print(f'Early stop patience: {early_stop_patience}')
-    print(f'Saved model directory: {saved_model_dir}')
-
-if training:
+    if VERBOSE:
+        print(f'Number of epochs: {NO_EPOCHS}')
+        print(f'Learning rate: {LR}')
+        print(f'Early stop patience: {early_stop_patience}')
+        print(f'Saved model directory: {saved_model_dir}')
 
     total_subjects = 93 
     print("Total subjects: ", total_subjects)
