@@ -20,7 +20,7 @@ if __name__ == "__main__":
     parser.add_argument('--epochs', type=int, default=1000, help='Number of epochs for training')
     parser.add_argument('--lr', type=float, default=0.001, help='Learning rate for optimizer')
     parser.add_argument('--verbose', action='store_true', help='Enable verbose mode')
-    parser.add_argument('--early_stop_patience', type=int, default=300, help='Patience for early stopping')
+    parser.add_argument('--early_stop_patience', type=int, default=200, help='Patience for early stopping')
     parser.add_argument('--hrtf_directory',type=str,default='/nas/home/jalbarracin/datasets/HUTUBS/HRIRs')
     parser.add_argument('--anthro_csv_path',type=str,default='/nas/home/jalbarracin/datasets/HUTUBS/AntrhopometricMeasures.csv')
     parser.add_argument('--out_dir', type=Path, default='/nas/home/jalbarracin/ddpm', help='Output directory for results')
