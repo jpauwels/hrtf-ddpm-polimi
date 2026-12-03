@@ -52,7 +52,7 @@ def adjust_learning_rate(args, lr, optimizer, epoch_num):
     for param_group in optimizer.param_groups:
         param_group['lr'] = lr
 
-diffusion_model = DiffusionModel()
+diffusion_model = DiffusionModel(device=device)
 
 def adjust_alpha(alpha, decay, interval, epoch_num):
     alpha = alpha * (decay ** (epoch_num//interval))
@@ -78,7 +78,6 @@ if training:
     start_time = datetime.now()
 
     for val_subject_idx in tqdm.tqdm(subject_indices, desc='LOOCV round'):
-        val_subject_idx = val_subject_idx + 20
         print("val id: ", val_subject_idx)
 
         if val_subject_idx not in {17, 78, 91}:
@@ -114,7 +113,7 @@ if training:
                 for data in train_loader:
                     unet.train(True)
 
-                    batch = data['hrtf'].to(device)
+                    batch = data['hrtf'].float().to(device)
 
                     batch = batch[:, 0, :].unsqueeze(1)
                     label = data['point'].long().to(device)
@@ -147,7 +146,7 @@ if training:
                 unet.eval()
                 with torch.inference_mode():
                     for data in val_loader:
-                        batch = data['hrtf'].to(device)
+                        batch = data['hrtf'].float().to(device)
                         batch = batch[:, 0, :].unsqueeze(1)
                         label = data['point'].long().to(device)
                         head_measurements = data['head_measurements'].float().to(device)
@@ -204,7 +203,7 @@ if training:
             with torch.inference_mode():
                 for data in val_loader:
 
-                    batch = data['hrtf'].to(device)
+                    batch = data['hrtf'].float().to(device)
                     batch = batch[:, 0, :].unsqueeze(1)
                     label = data['point'].to(device)
                 
@@ -221,7 +220,7 @@ if training:
                         batch = batch.detach().cpu()
                         audio_result_denorm = (audio_result * std) + mean
                         batch_denorm = (batch * std) + mean
-                        hrtf_l_pred, hrtf_l_test, sam1= hrir2hrtf(batch_denorm[:,:,10:-10], audio_result_denorm[:,:,10:-10], val_subject_idx)
+                        hrtf_l_pred, hrtf_l_test = hrir2hrtf(batch_denorm[:,:,10:-10], audio_result_denorm[:,:,10:-10], val_subject_idx)
                         error_l_fq = error_freq(torch.from_numpy(hrtf_l_pred), torch.from_numpy(hrtf_l_test))
                         mat_path1 = f'/nas/home/jalbarracin/ddpm/results/mat_left/sub_{val_subject_idx}_L.mat'
                         scipy.io.savemat(mat_path1, {f'sub_{val_subject_idx}_pred': audio_result, f'sub_{val_subject_idx}_gt': batch, f'sub_{val_subject_idx}_pred_denorm': audio_result_denorm, f'sub_{val_subject_idx}_gt_denorm': batch_denorm})

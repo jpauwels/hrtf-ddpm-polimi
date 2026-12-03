@@ -73,8 +73,8 @@ class HUTUBSDataset(Dataset):
 
         af_csv = pd.read_csv(self.anthro_csv_path, header=0)
         self.sub_lo = torch.tensor(af_csv.iloc[self.val_sub_idx, 0])
-        self.head_lo = torch.from_numpy(af_csv.iloc[self.val_sub_idx, 1:14].values)
-        self.ears_lo = torch.from_numpy(af_csv.iloc[self.val_sub_idx, 14:26].values)
+        self.head_lo = torch.tensor(af_csv.iloc[self.val_sub_idx, 1:14].values)
+        self.ears_lo = torch.tensor(af_csv.iloc[self.val_sub_idx, 14:26].values)
         subs_to_delete = torch.tensor([17, 78, 91])
         self.subject_ids = torch.from_numpy(np.delete(af_csv.iloc[:, 0].values, subs_to_delete, axis=0))
         self.head_measurements = torch.from_numpy(np.delete(af_csv.iloc[:, 1:14].values, subs_to_delete, axis=0))
@@ -127,12 +127,6 @@ class HUTUBSDataset(Dataset):
         elif idx == 1:
             return self.leave_out_subject
 
-hutubs_dataset = HUTUBSDataset(
-                hrtf_directory='/nas/home/jalbarracin/datasets/HUTUBS/HRIRs',
-                anthro_csv_path='/nas/home/jalbarracin/datasets/HUTUBS/AntrhopometricMeasures.csv',
-                val_sub_idx=1,
-                pad_size=10
-            )
 
 def collate_fn(batch):
 

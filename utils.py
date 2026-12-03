@@ -47,7 +47,7 @@ def plot_hrir(hrir_test, hrir_pred, position, id, plot_path):
     plt.savefig(plot_path)
     plt.close()
     
-def hrir2hrtf(hrir_test, hrir_pred, id, plot_path):
+def hrir2hrtf(hrir_test, hrir_pred, id):
 
     hrtf_l_test = np.fft.fft(hrir_test[:,0])
     hrtf_l_pred = np.fft.fft(hrir_pred[:,0])
