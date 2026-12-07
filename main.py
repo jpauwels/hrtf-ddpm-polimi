@@ -105,7 +105,7 @@ if __name__ == "__main__":
 
                     batch = data['hrtf'].float().to(device)
 
-                    batch = batch[:, 0, :].unsqueeze(1)
+                    batch = batch.unsqueeze(1)
                     label = data['point'].long().to(device)
                     head_measurements = data['head_measurements'].float().to(device)
                     ears_measurements = data['ear_measurements'].float().to(device)    
@@ -137,7 +137,7 @@ if __name__ == "__main__":
                 with torch.inference_mode():
                     for data in val_loader:
                         batch = data['hrtf'].float().to(device)
-                        batch = batch[:, 0, :].unsqueeze(1)
+                        batch = batch.unsqueeze(1)
                         label = data['point'].long().to(device)
                         head_measurements = data['head_measurements'].float().to(device)
                         ears_measurements = data['ear_measurements'].float().to(device)
@@ -193,7 +193,7 @@ if __name__ == "__main__":
                 for data in val_loader:
 
                     batch = data['hrtf'].float().to(device)
-                    batch = batch[:, 0, :].unsqueeze(1)
+                    batch = batch.unsqueeze(1)
                     label = data['point'].to(device)
                 
                     head_measurements = data['head_measurements'].float().to(device)

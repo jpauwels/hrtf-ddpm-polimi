@@ -16,7 +16,8 @@ class HUTUBSDataset(Dataset):
         self.load_data()
 
     def pad_audio(self, audio):
-        return F.pad(audio, (self.pad_size, self.pad_size), mode='reflect')
+        return F.pad(audio.unsqueeze(0), (self.pad_size, self.pad_size), mode='reflect').squeeze(0)
+
     def load_data(self):
         subject = []
         hrtf_points = []
@@ -38,7 +39,7 @@ class HUTUBSDataset(Dataset):
                     azimuth = p[0]
                     elevation = p[1]
                     if elevation == 0:
-                        hrtf_point = hrtf_data[point, :, :]
+                        hrtf_point = hrtf_data[point, 0, :]
                         hrtf_point = self.pad_audio(torch.from_numpy(hrtf_point.data))
                         if np.isnan(hrtf_point.any()):
                             print(f"nan detected at subject: {n} point: {point}")
@@ -51,42 +52,40 @@ class HUTUBSDataset(Dataset):
                     p = sourcePositions[point]
                     azimuth = p[0]
                     elevation = p[1]
-                    print(f'position: {point}, direction: {p}')
                     if elevation == 0:
-                        hrtf_point = hrtf_data[point, :, :]
+                        print(f'position: {point}, direction: {p}')
+                        hrtf_point = hrtf_data[point, 0, :]
                         hrtf_point = self.pad_audio(torch.from_numpy(hrtf_point.data))
                         if np.isnan(hrtf_point.any()):
                             print(f"nan detected at subject: {n} point: {point}")
                         hrtf_lo.append({'hrtf': hrtf_point, 'point': point, 'azimuth': azimuth, 'elevation': elevation, 'subj': n, 'subj_2': mn})
 
 
-        self.all_hrtf_data = torch.stack([item['hrtf'] for item in hrtf_points])
-        self.lo_hrtf_data = torch.stack([item['hrtf'] for item in hrtf_lo])
-        self.combined_hrtf_data = torch.cat((self.all_hrtf_data, self.lo_hrtf_data), dim=0)
-        self.global_mean = torch.mean(self.combined_hrtf_data)
-        self.global_std = torch.std(self.combined_hrtf_data)
+        train_hrtf_data = torch.stack([item['hrtf'] for item in hrtf_points])
+        global_mean = torch.mean(train_hrtf_data)
+        global_std = torch.std(train_hrtf_data)
 
         af_csv = pd.read_csv(self.anthro_csv_path, header=0)
-        self.head_lo = torch.tensor(af_csv.iloc[self.val_sub_idx, 1:14].values)
-        self.ears_lo = torch.tensor(af_csv.iloc[self.val_sub_idx, 14:26].values)
-        subs_to_delete = torch.tensor([17, 78, 91])
-        self.head_measurements = torch.from_numpy(np.delete(af_csv.iloc[:, 1:14].values, subs_to_delete, axis=0))
-        self.ear_measurements = torch.from_numpy(np.delete(af_csv.iloc[:, 14:26].values, subs_to_delete, axis=0))
-        self.anthro_measurements = torch.from_numpy(np.delete(af_csv.iloc[:, 1:].values, subs_to_delete, axis=0))
-        self.anthro_mean = torch.mean(self.anthro_measurements)
-        self.anthro_std = torch.std(self.anthro_measurements)
+        head_lo = torch.tensor(af_csv.iloc[self.val_sub_idx, 1:14].values)
+        ears_lo = torch.tensor(af_csv.iloc[self.val_sub_idx, 14:26].values)
+        subs_to_delete = torch.tensor([17, 78, 91, self.val_sub_idx])
+        head_measurements = torch.from_numpy(np.delete(af_csv.iloc[:, 1:14].values, subs_to_delete, axis=0))
+        ear_measurements = torch.from_numpy(np.delete(af_csv.iloc[:, 14:26].values, subs_to_delete, axis=0))
+        anthro_measurements = torch.cat((head_measurements, ear_measurements), dim=1)
+        anthro_mean = torch.mean(anthro_measurements)
+        anthro_std = torch.std(anthro_measurements)
 
         self.normalized_dataset = [
             {
-                'hrtf': (item['hrtf'] - self.global_mean) / self.global_std,
+                'hrtf': (item['hrtf'] - global_mean) / global_std,
                 'point': item['point'],
                 'subject_id': item['subj'] + 1,
                 'azimuth': item['azimuth'],
                 'elevation': item['elevation'],
-                'head_measurements': torch.reciprocal(1 + torch.exp((self.head_measurements[item['subj_2'] - 1] - self.anthro_mean)/ self.anthro_std)),
-                'ear_measurements': torch.reciprocal(1 + torch.exp((self.ear_measurements[item['subj_2'] - 1] - self.anthro_mean)/ self.anthro_std)),
-                'global_std': self.global_std,
-                'global_mean': self.global_mean
+                'head_measurements': torch.reciprocal(1 + torch.exp((head_measurements[item['subj_2'] - 1] - anthro_mean)/ anthro_std)),
+                'ear_measurements': torch.reciprocal(1 + torch.exp((ear_measurements[item['subj_2'] - 1] - anthro_mean)/ anthro_std)),
+                'global_std': global_std,
+                'global_mean': global_mean
             }
 
             for item in hrtf_points
@@ -95,17 +94,17 @@ class HUTUBSDataset(Dataset):
         self.leave_out_subject = [
 
             {
-            'hrtf': (item['hrtf'] - self.global_mean) / self.global_std,
+            'hrtf': (item['hrtf'] - global_mean) / global_std,
             'point': item['point'],
             'subject_id': item['subj'] + 1,
             'azimuth': item['azimuth'],
             'elevation': item['elevation'],
             'head_measurements': torch.reciprocal(
-                1 + torch.exp((self.head_lo - self.anthro_mean) / self.anthro_std)),
+                1 + torch.exp((head_lo - anthro_mean) / anthro_std)),
             'ear_measurements': torch.reciprocal(
-                1 + torch.exp((self.ears_lo - self.anthro_mean) / self.anthro_std)),
-            'global_std': self.global_std,
-            'global_mean': self.global_mean
+                1 + torch.exp((ears_lo - anthro_mean) / anthro_std)),
+            'global_std': global_std,
+            'global_mean': global_mean
             }
             for item in hrtf_lo
         ]
