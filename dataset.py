@@ -71,7 +71,7 @@ class HUTUBSDataset(Dataset):
         self.ears_lo = torch.tensor(af_csv.iloc[self.val_sub_idx, 14:26].values)
         subs_to_delete = torch.tensor([17, 78, 91])
         self.head_measurements = torch.from_numpy(np.delete(af_csv.iloc[:, 1:14].values, subs_to_delete, axis=0))
-        self.ear_measurements = torch.from_numpy(np.delete(af_csv.iloc[:, 26:].values, subs_to_delete, axis=0))
+        self.ear_measurements = torch.from_numpy(np.delete(af_csv.iloc[:, 14:26].values, subs_to_delete, axis=0))
         self.anthro_measurements = torch.from_numpy(np.delete(af_csv.iloc[:, 1:].values, subs_to_delete, axis=0))
         self.anthro_mean = torch.mean(self.anthro_measurements)
         self.anthro_std = torch.std(self.anthro_measurements)
